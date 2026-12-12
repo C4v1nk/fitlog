@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fit Log</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fit Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#141414;--mute:#6e6e6e;--tile:#f2f1ee;--line:#e4e2dd;--acc:#ff4a1c;--accInk:#fff;--warnBg:#fff0e6;--warnInk:#9a3a0c;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f10;--ink:#f2f2f2;--mute:#9c9c9c;--tile:#1c1c1f;--line:#2b2b2f;--acc:#ff6a43;--warnBg:#3a2214;--warnInk:#ffb58f;--card:#17171a}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+img{display:block;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--tile);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--acc);color:var(--accInk)}
+.btn.ink{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:15px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.6;margin-left:4px;font-size:13px}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 16px 8px;max-width:680px;margin:0 auto}
+header h1{flex:1;margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.icon{width:44px;height:44px;border-radius:999px;display:grid;place-items:center}
+.icon svg{width:24px;height:24px}
+main{max-width:680px;margin:0 auto;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+#install{margin:4px 16px 12px;padding:14px 16px;border-radius:16px;background:var(--warnBg);color:var(--warnInk);font-size:15px}
+#install b{display:block;font-size:16px;margin-bottom:2px}
+#install .row{display:flex;gap:8px;margin-top:10px}
+</style>
+<header>
+<h1 id="title">Closet</h1>
+<button class="btn pri" id="addBtn" data-act="add">+ Add</button>
+<button class="icon" data-act="menu" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+</header>
+<main>
+<div id="install" hidden>
+<b>Add Fit Log to your Home Screen first</b>
+In Safari, tap the Share button, then “Add to Home Screen”, and open it from there. The Home Screen app keeps its own closet, separate from Safari.
+<div class="row"><button class="btn" data-act="hideInstall">Not now</button></div>
+</div>
+<section id="v-closet"></section>
+<section id="v-build" hidden></section>
+<section id="v-cal" hidden></section>
+</main>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:12px 16px}
+@media(max-width:400px){.grid{grid-template-columns:1fr 1fr}}
+.card{display:block;text-align:left;width:100%}
+.ph{aspect-ratio:1;background:var(--tile);border-radius:16px;display:grid;place-items:center;overflow:hidden;padding:10%}
+.ph img{width:100%;height:100%;object-fit:contain}
+.ph.full{padding:0}.ph.full img{object-fit:cover}
+.card b{display:block;font-size:15px;font-weight:600;margin:8px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card span{display:block;font-size:13px;color:var(--mute);margin:0 2px}
+.bar{display:flex;align-items:center;gap:10px;padding:4px 16px 0}
+.bar .grow{flex:1}
+select.sort{appearance:none;-webkit-appearance:none;min-height:36px;border:1px solid var(--line);border-radius:999px;padding:0 30px 0 14px;font-size:15px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23888' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center/10px}
+.empty{margin:20px 16px;padding:28px 22px;border-radius:24px;background:var(--tile)}
+.empty h2{margin:0 0 8px;font-size:26px;line-height:1.1}
+.empty p{margin:0 0 16px;color:var(--mute)}
+.empty .btn:not(.pri){background:var(--bg)}
+</style>
+<style>
+.board{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;height:min(50vh,430px);background:var(--tile);border-radius:24px;padding:16px;margin:8px 16px 0}
+.board.two{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.board .col{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0}
+.board .col img{flex:1 1 0;min-height:0;width:100%;object-fit:contain}
+.board img.cut{filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))}
+.board.none{display:grid;place-items:center;text-align:center;color:var(--mute);font-size:15px;padding:24px}
+.target{display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 8px 8px 14px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600}
+.target span{flex:1}
+.target button{width:32px;height:32px;border-radius:999px;background:rgba(127,127,127,.35);color:inherit}
+.warn{margin:10px 16px 0;padding:10px 14px;border-radius:14px;background:var(--warnBg);color:var(--warnInk);font-size:15px}
+.warn b{font-weight:700}
+.ok{margin:10px 16px 0;font-size:14px;color:var(--mute);padding:0 4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 4px}
+.actions .btn{flex:1 1 auto}
+.datebtn{position:relative;overflow:hidden}
+.datebtn input{position:absolute;inset:0;opacity:0;font-size:16px}
+h3{margin:22px 16px 8px;font-size:20px;line-height:1.1}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 16px}
+@media(min-width:520px){.pick{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.pk{position:relative;aspect-ratio:1;background:var(--tile);border-radius:14px;padding:12%;border:2px solid transparent}
+.pk img{width:100%;height:100%;object-fit:contain}
+.pk.full{padding:0;overflow:hidden}.pk.full img{object-fit:cover}
+.pk[aria-pressed=true]{border-color:var(--acc)}
+.pk[aria-pressed=true]::after{content:"";position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' stroke='white' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") center/12px no-repeat}
+.pk i{position:absolute;left:5px;bottom:5px;font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--bg);color:var(--mute)}
+.saved{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 8px;scroll-snap-type:x mandatory}
+.sv{flex:none;width:112px;scroll-snap-align:start;text-align:left;position:relative}
+.sv .mini{height:132px;background:var(--tile);border-radius:14px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px}
+.sv .mini img{flex:1 1 0;min-height:0;width:100%;object-fit:contain}
+.sv b{display:block;font-size:14px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv .x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;background:var(--bg);color:var(--mute);font-size:16px;line-height:28px;text-align:center}
+</style>
+<style>
+.monthbar{display:flex;align-items:center;gap:6px;padding:4px 10px 6px 16px}
+.monthbar h2{flex:1;margin:0;font-size:22px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 10px}
+.dow{text-align:center;font-size:12px;color:var(--mute);font-weight:600;padding-bottom:4px}
+.day{position:relative;min-height:84px;border-radius:12px;background:var(--tile);padding:20px 3px 3px;display:flex;flex-direction:column;gap:1px;text-align:left}
+.day.out{visibility:hidden}
+.day .n{position:absolute;top:3px;left:6px;font-size:12px;font-weight:600;color:var(--mute)}
+.day.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.day.today .n{color:var(--acc)}
+.day.plan{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.day.plan.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.day img{flex:1 1 0;min-height:0;width:100%;object-fit:contain}
+.legend{display:flex;gap:16px;padding:10px 16px;font-size:13px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--tile);margin-right:6px;vertical-align:-1px}
+.legend span.p::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.stat{display:flex;gap:10px;padding:6px 16px}
+.stat div{flex:1;background:var(--tile);border-radius:16px;padding:12px 14px}
+.stat b{display:block;font-size:28px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+</style>
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:200px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute)}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--ink)}
+#sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.4)}
+#sheet[hidden]{display:none}
+.panel{width:100%;max-width:680px;max-height:92vh;overflow-y:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 0 calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+.panel.tall{height:100%;max-height:none;border-radius:0;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.ph-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 20px}
+.ph-head h2{flex:1;margin:0;font-size:22px;line-height:1.15}
+.pad{padding:0 20px}
+.big{aspect-ratio:1;max-height:46vh;width:calc(100% - 40px);margin:4px 20px 12px;background:var(--tile);border-radius:20px;display:grid;place-items:center;padding:6%}
+.big img{max-width:100%;max-height:100%;object-fit:contain}
+.big img.cut{filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:14px 20px 6px}
+input.txt{width:calc(100% - 40px);margin:0 20px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px}
+.sheet-chips{padding:0 20px;flex-wrap:wrap;overflow:visible}
+.dates{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px}
+.dates span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--tile)}
+.row2{display:flex;gap:10px;padding:18px 20px 0}
+.row2 .btn{flex:1}
+.danger{color:#d62d20}
+.tips{padding:0 20px 6px}
+.tips h4{margin:18px 0 6px;font-size:17px}
+.tips ol,.tips ul{margin:0;padding-left:20px}
+.tips li{margin:6px 0}
+#dlg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:24px}
+#dlg[hidden]{display:none}
+#dlg .box{width:100%;max-width:360px;background:var(--bg);border-radius:20px;padding:20px}
+#dlg h2{margin:0 0 6px;font-size:20px}
+#dlg p{margin:0;color:var(--mute);font-size:15px}
+#dlg input{width:100%;margin:14px 0 0}
+#dlg .row{display:flex;gap:10px;margin-top:18px}
+#dlg .row .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:600;max-width:calc(100% - 32px);text-align:center;transition:opacity .2s;opacity:0;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+<style>
+.ed-body{flex:1;overflow-y:auto;padding-bottom:12px}
+.ed-prev{position:relative;height:42vh;margin:4px 16px 4px;background:var(--tile);border-radius:20px;display:grid;place-items:center;padding:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+.ed-prev canvas{max-width:100%;max-height:100%;display:block}
+.ed-prev canvas.cut{filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
+.ed-prev .hint{position:absolute;left:12px;bottom:10px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--mute)}
+.ed-prev .busy{position:absolute;right:12px;bottom:10px;font-size:12px;color:var(--mute)}
+.note{margin:8px 16px 0;padding:10px 14px;border-radius:14px;background:var(--warnBg);color:var(--warnInk);font-size:14px}
+.note button{color:inherit;text-decoration:underline;font-weight:600}
+.sl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;align-items:center;gap:10px;padding:6px 20px}
+.sl span{font-size:15px;font-weight:500}
+.sl output{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.ed-foot{display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.ed-foot .btn{flex:1}
+.paste{margin:12px 20px 0;min-height:88px;border:2px dashed var(--line);border-radius:16px;display:grid;place-items:center;text-align:center;padding:12px;color:var(--mute);font-size:15px;-webkit-user-select:text;user-select:text}
+.paste:focus{border-color:var(--acc);outline:none;color:var(--ink)}
+</style>
+<nav>
+<button data-act="tab" data-v="closet" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5a1.8 1.8 0 1 1 1.8-1.8c0 .8-.6 1.3-1.2 1.7L12 7v1.5"/><path d="M12 8.5 2.8 15a1.2 1.2 0 0 0 .7 2.2h17a1.2 1.2 0 0 0 .7-2.2z"/></svg>Closet</button>
+<button data-act="tab" data-v="build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3 4 5.5 5.5 10H8v11h8V10h2.5L20 5.5 16 3c-.6 1.6-2.2 2.6-4 2.6S8.6 4.6 8 3z"/></svg>Build</button>
+<button data-act="tab" data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</button>
+</nav>
+<div id="sheet" hidden></div>
+<div id="dlg" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileIn" accept="image/*" multiple hidden>
+<input type="file" id="restoreIn" accept=".json,application/json" hidden>
+<script>
+function boxMean(src, W, H, r, tmp, out) {
+for (let y = 0; y < H; y++) {
+const row = y * W; let s = 0;
+for (let x = 0; x <= Math.min(r, W - 1); x++) s += src[row + x];
+for (let x = 0; x < W; x++) {
+tmp[row + x] = s / (Math.min(W - 1, x + r) - Math.max(0, x - r) + 1);
+if (x + r + 1 < W) s += src[row + x + r + 1];
+if (x - r >= 0) s -= src[row + x - r];
+}
+}
+for (let x = 0; x < W; x++) {
+let s = 0;
+for (let y = 0; y <= Math.min(r, H - 1); y++) s += tmp[y * W + x];
+for (let y = 0; y < H; y++) {
+out[y * W + x] = s / (Math.min(H - 1, y + r) - Math.max(0, y - r) + 1);
+if (y + r + 1 < H) s += tmp[(y + r + 1) * W + x];
+if (y - r >= 0) s -= tmp[(y - r) * W + x];
+}
+}
+return out;
+}
+function enhance(d, W, H, p) {
+const n = W * H, M = Math.max(W, H);
+const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+const A = new Float32Array(n), Lg = new Float32Array(n), tmp = new Float32Array(n);
+for (let i = 0, j = 0; i < n; i++, j += 4) {
+R[i] = d[j] / 255; G[i] = d[j + 1] / 255; B[i] = d[j + 2] / 255; A[i] = d[j + 3] / 255;
+Lg[i] = Math.log(0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i] + 0.02);
+}
+const keep = (v, T) => { const a = Math.abs(v); return a <= T ? 1 : a >= 2 * T ? 0 : (2 * T - a) / T; };
+const wmean = (v, w, rf, passes, fb) => {
+const r = Math.max(2, Math.round(M * rf));
+const num = new Float32Array(n), den = new Float32Array(n);
+for (let i = 0; i < n; i++) { num[i] = v[i] * w[i]; den[i] = w[i]; }
+for (let k = 0; k < passes; k++) { boxMean(num, W, H, r, tmp, num); boxMean(den, W, H, r, tmp, den); }
+for (let i = 0; i < n; i++) num[i] = den[i] > 1e-3 ? num[i] / den[i] : (fb ? fb[i] : v[i]);
+return num;
+};
+const robust = (ref) => { const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = A[i] * keep(Lg[i] - ref[i], 0.3); return w; };
+const gain = new Float32Array(n).fill(1);
+if (p.wrinkle > 0 || p.shadow > 0) {
+const L2a = wmean(Lg, A, 0.07, 3);
+const L2 = wmean(Lg, robust(L2a), 0.07, 3, L2a), w = robust(L2);
+const L1 = wmean(Lg, w, 0.012, 2, L2), L3 = p.shadow > 0 ? wmean(Lg, w, 0.24, 3, L2) : L2;
+const T1 = 0.1 + 0.16 * p.wrinkle, T2 = 0.35 + 0.3 * p.shadow;
+const g2 = new Float32Array(n);
+for (let i = 0; i < n; i++) { const b2 = L2[i] - L3[i]; g2[i] = -p.shadow * b2 * keep(b2, T2); }
+const G2 = wmean(g2, A, 0.03, 2);
+for (let i = 0; i < n; i++) {
+if (A[i] <= 0) continue;
+const b1 = L1[i] - L2[i];
+gain[i] = Math.exp(-Math.min(1, p.wrinkle * 1.3) * b1 * keep(b1, T1) + G2[i]);
+}
+const before = [], after = [];
+for (let i = 0; i < n; i += 5) if (A[i] > 0.5) { const y = Math.exp(Lg[i]); before.push(y); after.push(y * gain[i]); }
+if (before.length) {
+before.sort((a, b) => a - b); after.sort((a, b) => a - b);
+const k = Math.floor(before.length * 0.9), s = before[k] / Math.max(after[k], 1e-3);
+for (let i = 0; i < n; i++) gain[i] *= s;
+}
+}
+const gam = Math.pow(2, -p.bright * 1.4), wr = 1 + 0.1 * p.warm, wb = 1 - 0.1 * p.warm;
+const out = new Uint8ClampedArray(n * 4);
+for (let i = 0, j = 0; i < n; i++, j += 4) {
+const g = gain[i];
+let r = Math.min(1, R[i] * g * wr), gg = Math.min(1, G[i] * g), bl = Math.min(1, B[i] * g * wb);
+if (gam !== 1) { r = Math.pow(r, gam); gg = Math.pow(gg, gam); bl = Math.pow(bl, gam); }
+out[j] = r * 255 + 0.5; out[j + 1] = gg * 255 + 0.5; out[j + 2] = bl * 255 + 0.5; out[j + 3] = d[j + 3];
+}
+return out;
+}
+function cutBox(d, W, H) {
+let x0 = W, y0 = H, x1 = -1, y1 = -1, clear = 0;
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+const a = d[(y * W + x) * 4 + 3];
+if (a < 250) clear++;
+if (a > 25) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+}
+if (clear < W * H * 0.02 || x1 < 0) return null;
+return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+</script>
+<script>
+{
+const CATS = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories', 'Other'];
+const MAIN = ['Tops', 'Bottoms'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayKey = () => keyOf(new Date());
+const daysFrom = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
+const fmt = (k, o) => parseKey(k).toLocaleDateString(undefined, o || { weekday: 'short', month: 'short', day: 'numeric' });
+const ago = k => { const d = daysFrom(k, todayKey()); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d > 0 ? `${d} days ago` : d === -1 ? 'tomorrow' : `in ${-d} days`; };
+const short = d => d <= 0 ? 'today' : d < 14 ? `${d}d` : d < 70 ? `${Math.round(d / 7)}w` : `${Math.round(d / 30)}mo`;
+let idb = null;
+const openDB = () => new Promise((res, rej) => {
+const r = indexedDB.open('fitlog', 1);
+r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('items', { keyPath: 'id' }); d.createObjectStore('outfits', { keyPath: 'id' }); d.createObjectStore('log', { keyPath: 'date' }); };
+r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const tx = (st, mode, fn) => new Promise((res, rej) => {
+const t = idb.transaction(st, mode), r = fn(t.objectStore(st)); let out;
+if (r) r.onsuccess = () => { out = r.result; };
+t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted'));
+});
+const getAll = st => tx(st, 'readonly', s => s.getAll());
+const put = (st, v) => tx(st, 'readwrite', s => s.put(v));
+const del = (st, k) => tx(st, 'readwrite', s => s.delete(k));
+const S = { items: [], map: new Map(), outfits: [], log: {}, view: 'closet', cat: 'All', sort: 'new', build: { ids: [], date: null }, pcat: 'All', month: null, stats: null };
+const urls = new Map();
+const urlFor = (it, kind) => { let u = urls.get(it.id); if (!u) urls.set(it.id, u = {}); if (!u[kind]) u[kind] = URL.createObjectURL(it[kind]); return u[kind]; };
+const dropUrls = id => { const u = urls.get(id); if (u) { Object.values(u).forEach(x => URL.revokeObjectURL(x)); urls.delete(id); } };
+function wearStats() {
+if (S.stats) return S.stats;
+const t = todayKey(), st = {};
+for (const [k, e] of Object.entries(S.log)) {
+if (k > t) continue;
+for (const id of e.items) { const s = st[id] || (st[id] = { n: 0, last: null, dates: [] }); s.n++; s.dates.push(k); if (!s.last || k > s.last) s.last = k; }
+}
+return S.stats = st;
+}
+const changed = () => { S.stats = null; };
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+function ask({ title, text = '', ok = 'OK', cancel = 'Cancel', input = null, danger = false }) {
+return new Promise(res => {
+const d = $('#dlg');
+d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}${input !== null ? `<input class="txt" id="dlgIn" value="${esc(input)}" maxlength="60">` : ''}<div class="row"><button class="btn" id="dlgNo">${esc(cancel)}</button><button class="btn ${danger ? 'ink danger' : 'pri'}" id="dlgOk">${esc(ok)}</button></div></div>`;
+d.hidden = false;
+const done = v => { d.hidden = true; d.innerHTML = ''; res(v); };
+$('#dlgNo').onclick = () => done(false);
+$('#dlgOk').onclick = () => done(input !== null ? ($('#dlgIn').value.trim() || input) : true);
+if (input !== null) { const i = $('#dlgIn'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') $('#dlgOk').click(); }; }
+});
+}
+function openSheet(html, tall) {
+const s = $('#sheet');
+s.innerHTML = `<div class="panel${tall ? ' tall' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+s.hidden = false; document.body.style.overflow = 'hidden';
+return s.firstElementChild;
+}
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; document.body.style.overflow = ''; }
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && !ED.active) closeSheet(); });
+const head = (title, act = 'close') => `<div class="ph-head"><h2>${title}</h2><button class="icon" data-act="${act}" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+const isCut = it => it.cut;
+const pic = (it, kind = 'thumb', cls = '') => `<img src="${urlFor(it, kind)}" alt="${esc(it.name || it.cat)}" class="${it.cut ? 'cut' : ''} ${cls}" loading="lazy">`;
+function renderCloset() {
+const el = $('#v-closet');
+if (!S.items.length) {
+el.innerHTML = `<div class="empty"><h2>Start your closet</h2><p>Snap each piece, clean it up here, then log what you wear so you never repeat a fit by accident.</p><button class="btn pri" data-act="add">+ Add clothes</button> <button class="btn" data-act="tips">Photo tips</button></div>`;
+return;
+}
+const st = wearStats(), counts = {};
+S.items.forEach(i => counts[i.cat] = (counts[i.cat] || 0) + 1);
+let list = S.cat === 'All' ? S.items.slice() : S.items.filter(i => i.cat === S.cat);
+if (S.sort === 'least') list.sort((a, b) => ((st[a.id]?.n || 0) - (st[b.id]?.n || 0)) || ((st[a.id]?.last || '') < (st[b.id]?.last || '') ? -1 : 1));
+else if (S.sort === 'most') list.sort((a, b) => (st[b.id]?.n || 0) - (st[a.id]?.n || 0));
+else list.sort((a, b) => b.added - a.added);
+el.innerHTML = `<div class="chips">${['All', ...CATS].filter(c => c === 'All' || counts[c]).map(c => `<button class="chip" data-act="cat" data-c="${c}" aria-pressed="${S.cat === c}">${c}<small>${c === 'All' ? S.items.length : counts[c]}</small></button>`).join('')}</div>
+<div class="bar"><span class="grow mute" style="font-size:14px">${list.length} piece${list.length === 1 ? '' : 's'}</span><select class="sort" id="sortSel" aria-label="Sort"><option value="new">Newest</option><option value="least">Least worn</option><option value="most">Most worn</option></select></div>
+<div class="grid">${list.map(it => { const s = st[it.id]; return `<button class="card" data-act="item" data-id="${it.id}"><div class="ph${it.cut ? '' : ' full'}">${pic(it)}</div><b>${esc(it.name || it.cat)}</b><span>${s ? `Worn ${s.n}× · ${ago(s.last)}` : 'Not worn yet'}</span></button>`; }).join('')}</div>`;
+$('#sortSel').value = S.sort;
+$('#sortSel').onchange = e => { S.sort = e.target.value; renderCloset(); };
+}
+function itemSheet(id) {
+const it = S.map.get(id); if (!it) return;
+const s = wearStats()[id];
+const p = openSheet(`${head(esc(it.name || it.cat))}
+<div class="big">${pic(it, 'img')}</div>
+<div class="pad mute" style="font-size:15px">${s ? `Worn ${s.n} time${s.n === 1 ? '' : 's'} · last ${fmt(s.last)} (${ago(s.last)})` : 'Not worn yet'}</div>
+${s ? `<div class="dates" style="margin-top:8px">${s.dates.sort().reverse().slice(0, 12).map(k => `<span>${fmt(k, { month: 'short', day: 'numeric' })}</span>`).join('')}</div>` : ''}
+<label class="f" for="nm">Name</label><input class="txt" id="nm" value="${esc(it.name)}" placeholder="e.g. Black hoodie" maxlength="60">
+<label class="f">Category</label><div class="chips sheet-chips">${CATS.map(c => `<button class="chip" data-act="setcat" data-c="${c}" aria-pressed="${it.cat === c}">${c}</button>`).join('')}</div>
+<div class="row2"><button class="btn pri" data-act="addToFit" data-id="${id}">Add to a fit</button></div>
+<div class="row2" style="padding-top:10px"><button class="btn danger" data-act="delItem" data-id="${id}">Delete piece</button></div>`);
+p.dataset.id = id;
+const nm = p.querySelector('#nm');
+nm.onchange = async () => { it.name = nm.value.trim(); await put('items', it); p.querySelector('h2').textContent = it.name || it.cat; render(); };
+}
+function boardHTML(ids, kind = 'img') {
+const its = ids.map(id => S.map.get(id)).filter(Boolean);
+if (!its.length) return '';
+const order = c => CATS.indexOf(c);
+const main = its.filter(i => i.cat === 'Tops' || i.cat === 'Bottoms').sort((a, b) => order(a.cat) - order(b.cat));
+const side = its.filter(i => !(i.cat === 'Tops' || i.cat === 'Bottoms')).sort((a, b) => order(a.cat) - order(b.cat));
+const col = arr => `<div class="col">${arr.map(i => pic(i, kind)).join('')}</div>`;
+if (!main.length || !side.length) return `<div class="board">${col(main.length ? main : side)}</div>`;
+return `<div class="board two">${col(main)}${col(side)}</div>`;
+}
+function findRepeat(ids, ref) {
+if (!ids.length) return null;
+const sig = a => [...a].sort().join('|');
+const core = a => a.filter(id => MAIN.includes(S.map.get(id)?.cat));
+const all = sig(ids), mine = core(ids), mineSig = sig(mine);
+let best = null;
+for (const [k, e] of Object.entries(S.log)) {
+if (k === ref) continue;
+let kind = null;
+if (sig(e.items) === all) kind = 'exact';
+else if (mine.length >= 2 && sig(core(e.items)) === mineSig) kind = 'core';
+if (!kind) continue;
+const dist = Math.abs(daysFrom(k, ref));
+if (!best || dist < best.dist || (dist === best.dist && kind === 'exact')) best = { k, kind, dist };
+}
+return best;
+}
+function repeatHTML(ids, ref, quiet) {
+const r = findRepeat(ids, ref);
+if (!r) return ids.length && !quiet ? `<div class="ok">No repeats. You haven't logged this fit before.</div>` : '';
+const future = r.k > todayKey(), d = `${fmt(r.k)} (${ago(r.k)})`;
+const msg = r.kind === 'exact'
+? (future ? `<b>Already planned.</b> This exact fit is planned for ${d}.` : `<b>Repeat fit.</b> You wore this exact fit on ${d}.`)
+: (future ? `<b>Same top and bottom</b> as the fit planned for ${d}.` : `<b>Same top and bottom</b> as your fit on ${d}.`);
+return `<div class="warn">${msg}</div>`;
+}
+function renderBuild() {
+const el = $('#v-build'), b = S.build, st = wearStats(), t = todayKey();
+if (!S.items.length) { el.innerHTML = `<div class="empty"><h2>Nothing to build with yet</h2><p>Add a few pieces to your closet first.</p><button class="btn pri" data-act="add">+ Add clothes</button></div>`; return; }
+const ref = b.date || t;
+const counts = {}; S.items.forEach(i => counts[i.cat] = (counts[i.cat] || 0) + 1);
+const list = (S.pcat === 'All' ? S.items.slice() : S.items.filter(i => i.cat === S.pcat)).sort((a, z) => order(a) - order(z) || z.added - a.added);
+function order(i) { return CATS.indexOf(i.cat); }
+el.innerHTML = `${b.date ? `<div class="target"><span>Building for ${fmt(b.date, { weekday: 'long', month: 'short', day: 'numeric' })}</span><button data-act="clearTarget" aria-label="Stop building for this day">✕</button></div>` : ''}
+${b.ids.length ? boardHTML(b.ids) : `<div class="board none">Tap pieces below to put a fit together.</div>`}
+${repeatHTML(b.ids, ref)}
+<div class="actions">
+${b.date ? `<button class="btn pri" data-act="logFit" data-d="${b.date}" ${b.ids.length ? '' : 'disabled'}>Save to ${fmt(b.date, { month: 'short', day: 'numeric' })}</button>`
+: `<button class="btn pri" data-act="logFit" data-d="${t}" ${b.ids.length ? '' : 'disabled'}>Wearing it today</button>
+<label class="btn datebtn" ${b.ids.length ? '' : 'style="opacity:.4;pointer-events:none"'}>Plan a day<input type="date" id="planDate" min="${t}" aria-label="Plan this fit for a day"></label>`}
+<button class="btn" data-act="saveFit" ${b.ids.length ? '' : 'disabled'}>Save fit</button>
+${b.ids.length ? `<button class="btn" data-act="clearFit">Clear</button>` : ''}
+</div>
+${S.outfits.length ? `<h3>Saved fits</h3><div class="saved">${S.outfits.slice().sort((a, z) => z.created - a.created).map(o => { const its = o.items.map(id => S.map.get(id)).filter(Boolean).sort((a, z) => order(a) - order(z)).slice(0, 3); return `<div class="sv"><button data-act="loadFit" data-id="${o.id}" style="display:block;width:100%;text-align:left"><div class="mini">${its.map(i => pic(i)).join('')}</div><b>${esc(o.name)}</b></button><button class="x" data-act="delFit" data-id="${o.id}" aria-label="Delete ${esc(o.name)}">×</button></div>`; }).join('')}</div>` : ''}
+<h3>Pick pieces</h3>
+<div class="chips">${['All', ...CATS].filter(c => c === 'All' || counts[c]).map(c => `<button class="chip" data-act="pcat" data-c="${c}" aria-pressed="${S.pcat === c}">${c}</button>`).join('')}</div>
+<div class="pick">${list.map(it => { const s = st[it.id]; return `<button class="pk${it.cut ? '' : ' full'}" data-act="toggle" data-id="${it.id}" aria-pressed="${b.ids.includes(it.id)}" aria-label="${esc(it.name || it.cat)}">${pic(it)}${s ? `<i>${short(daysFrom(s.last, t))}</i>` : ''}</button>`; }).join('')}</div>`;
+const pd = $('#planDate');
+if (pd) pd.onchange = () => { if (pd.value) logFit(pd.value); };
+}
+async function logFit(date) {
+const ids = S.build.ids.slice();
+if (!ids.length) return;
+const cur = S.log[date];
+if (cur && [...cur.items].sort().join() !== [...ids].sort().join()) {
+if (!await ask({ title: `Replace the fit on ${fmt(date)}?`, text: 'That day already has a fit logged.', ok: 'Replace' })) return;
+}
+const e = { date, items: ids, at: Date.now() };
+await put('log', e); S.log[date] = e; changed();
+const t = todayKey();
+toast(date === t ? 'Logged for today' : date < t ? `Logged for ${fmt(date)}` : `Planned for ${fmt(date)}`);
+S.build = { ids: [], date: null };
+S.month = parseKey(date); S.month.setDate(1);
+go('cal');
+}
+function renderCal() {
+const el = $('#v-cal'), t = todayKey();
+if (!S.month) { S.month = new Date(); S.month.setDate(1); }
+const m = S.month, y = m.getFullYear(), mo = m.getMonth();
+const first = new Date(y, mo, 1).getDay(), dim = new Date(y, mo + 1, 0).getDate();
+const cells = [];
+for (let i = 0; i < first; i++) cells.push('<div class="day out"></div>');
+for (let d = 1; d <= dim; d++) {
+const k = keyOf(new Date(y, mo, d)), e = S.log[k];
+const its = e ? e.items.map(id => S.map.get(id)).filter(Boolean).sort((a, z) => CATS.indexOf(a.cat) - CATS.indexOf(z.cat)).slice(0, 2) : [];
+cells.push(`<button class="day${k === t ? ' today' : ''}${e && k > t ? ' plan' : ''}" data-act="day" data-k="${k}" aria-label="${fmt(k, { weekday: 'long', month: 'long', day: 'numeric' })}${e ? ', fit logged' : ''}"><span class="n">${d}</span>${its.map(i => pic(i)).join('')}</button>`);
+}
+const monthKeys = Object.keys(S.log).filter(k => k.startsWith(`${y}-${pad(mo + 1)}`));
+const worn = monthKeys.filter(k => k <= t).length, planned = monthKeys.filter(k => k > t).length;
+el.innerHTML = `<div class="monthbar"><h2>${m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+<button class="icon" data-act="mon" data-d="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="btn" data-act="mon" data-d="0" style="min-height:36px;padding:0 12px">Today</button>
+<button class="icon" data-act="mon" data-d="1" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div>
+<div class="legend"><span>Worn</span><span class="p">Planned</span></div>
+<div class="stat"><div><b>${worn}</b><span>fits worn this month</span></div><div><b>${planned}</b><span>planned ahead</span></div></div>`;
+}
+function daySheet(k) {
+const e = S.log[k], t = todayKey();
+const title = fmt(k, { weekday: 'long', month: 'long', day: 'numeric' });
+if (!e) {
+openSheet(`${head(esc(title))}<div class="pad mute">${k > t ? 'Nothing planned yet.' : k === t ? 'Nothing logged for today yet.' : 'Nothing logged for this day.'}</div>
+${S.outfits.length ? `<label class="f">Use a saved fit</label><div class="saved">${S.outfits.map(o => { const its = o.items.map(id => S.map.get(id)).filter(Boolean).sort((a, z) => CATS.indexOf(a.cat) - CATS.indexOf(z.cat)).slice(0, 3); return `<div class="sv"><button data-act="useSaved" data-id="${o.id}" data-k="${k}" style="display:block;width:100%;text-align:left"><div class="mini">${its.map(i => pic(i)).join('')}</div><b>${esc(o.name)}</b></button></div>`; }).join('')}</div>` : ''}
+<div class="row2"><button class="btn pri" data-act="buildFor" data-k="${k}">Build a fit for this day</button></div>`);
+return;
+}
+openSheet(`${head(esc(title))}<div class="pad mute" style="font-size:15px">${k > t ? 'Planned' : 'Worn'} · ${e.items.length} piece${e.items.length === 1 ? '' : 's'}</div>
+${boardHTML(e.items) || '<div class="board none">These pieces were deleted from your closet.</div>'}
+${repeatHTML(e.items, k, true)}
+<div class="row2"><button class="btn pri" data-act="editDay" data-k="${k}">Change fit</button><button class="btn danger" data-act="delDay" data-k="${k}">Remove</button></div>`);
+}
+const ED = { active: false, queue: [], i: 0, src: null, base: null, cut: false, p: { shadow: 0.8, wrinkle: 0.6, bright: 0, warm: 0 }, sl: { shadow: 80, wrinkle: 60, bright: 0, warm: 0 }, cat: 'Tops', name: '', pending: false, busy: false, saving: 0 };
+function addSheet() {
+const p = openSheet(`${head('Add clothes')}
+<div class="pad"><button class="btn pri" data-act="pick" style="width:100%;min-height:52px">Choose photos</button></div>
+<div class="paste" id="pasteZone" contenteditable="true" inputmode="none" aria-label="Paste a cutout here">Copied a cutout from Photos?<br>Touch and hold here, then tap Paste.</div>
+<div class="pad mute" style="font-size:14px;margin-top:14px">Cutouts with the background already removed look cleanest. <button data-act="tips" style="text-decoration:underline;font-weight:600">How to get clean photos</button></div>`);
+const z = p.querySelector('#pasteZone');
+z.addEventListener('paste', e => {
+e.preventDefault();
+const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+if (!files.length) { toast('No image found on the clipboard'); return; }
+startEditor(files);
+});
+z.addEventListener('input', () => { z.textContent = 'Paste an image here'; });
+}
+function startEditor(files) {
+if (!files.length) return;
+ED.queue = files; ED.i = 0; ED.active = true;
+const p = openSheet(`${head('<span id="edCount"></span>', 'edClose')}
+<div class="ed-body">
+<div class="ed-prev" id="edPrev"><canvas id="edCv"></canvas><span class="hint">Hold to compare</span><span class="busy" id="edBusy"></span></div>
+<div id="edNote"></div>
+${[['shadow', 'Even out shadows', 0, 100], ['wrinkle', 'Smooth wrinkles', 0, 100], ['bright', 'Brightness', -50, 50], ['warm', 'Warmth', -50, 50]].map(([k, l, mn, mx]) => `<label class="sl"><span>${l}</span><input type="range" id="sl-${k}" data-k="${k}" min="${mn}" max="${mx}" value="${ED.sl[k]}"><output id="o-${k}">${ED.sl[k]}</output></label>`).join('')}
+<label class="f">Category</label><div class="chips sheet-chips" id="edCats"></div>
+<label class="f" for="edName">Name</label><input class="txt" id="edName" placeholder="Optional, e.g. Black hoodie" maxlength="60">
+</div>
+<div class="ed-foot"><button class="btn" data-act="edSkip">Skip</button><button class="btn pri" data-act="edSave" id="edSave">Save</button></div>`, true);
+p.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => {
+const k = r.dataset.k, v = +r.value; ED.sl[k] = v; $('#o-' + k).textContent = v;
+ED.p[k] = k === 'warm' ? v / 50 : v / 100; schedule();
+});
+const prev = p.querySelector('#edPrev');
+const show = orig => { if (!ED.base) return; const cv = $('#edCv'), x = cv.getContext('2d'); x.putImageData(orig ? ED.base : ED.out || ED.base, 0, 0); };
+prev.addEventListener('pointerdown', e => { e.preventDefault(); show(true); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => prev.addEventListener(ev, () => show(false)));
+loadCurrent();
+}
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function scaled(src, max) { const s = Math.min(1, max / Math.max(src.width, src.height)); const c = canvasOf(src.width * s, src.height * s), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c; }
+function cleaned(src, max, p) {
+const c = scaled(src, max), x = c.getContext('2d', { willReadFrequently: true });
+const im = x.getImageData(0, 0, c.width, c.height); im.data.set(enhance(im.data, c.width, c.height, p)); x.putImageData(im, 0, 0); return c;
+}
+const toBlob = (c, type) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, 0.9));
+async function decodeFile(file) {
+const url = URL.createObjectURL(file);
+try {
+const img = new Image(); img.src = url; await img.decode();
+const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+const c = canvasOf(img.naturalWidth * s, img.naturalHeight * s), x = c.getContext('2d', { willReadFrequently: true });
+x.drawImage(img, 0, 0, c.width, c.height);
+const box = cutBox(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+if (!box) return { canvas: c, cut: false };
+const m = Math.round(Math.max(box.w, box.h) * 0.04);
+const cx = Math.max(0, box.x - m), cy = Math.max(0, box.y - m), cw = Math.min(c.width, box.x + box.w + m) - cx, ch = Math.min(c.height, box.y + box.h + m) - cy;
+const o = canvasOf(cw, ch); o.getContext('2d').drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+return { canvas: o, cut: true };
+} finally { URL.revokeObjectURL(url); }
+}
+async function loadCurrent() {
+if (ED.i >= ED.queue.length) return finishEditor();
+$('#edCount').textContent = ED.queue.length > 1 ? `Piece ${ED.i + 1} of ${ED.queue.length}` : 'New piece';
+$('#edBusy').textContent = 'Loading…'; $('#edSave').disabled = true; ED.base = null; ED.out = null;
+$('#edName').value = '';
+$('#edCats').innerHTML = CATS.map(c => `<button class="chip" data-act="edCat" data-c="${c}" aria-pressed="${ED.cat === c}">${c}</button>`).join('');
+try {
+const { canvas, cut } = await decodeFile(ED.queue[ED.i]);
+ED.src = canvas; ED.cut = cut;
+const pc = scaled(canvas, 560), cv = $('#edCv');
+cv.width = pc.width; cv.height = pc.height; cv.className = cut ? 'cut' : '';
+ED.base = pc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, pc.width, pc.height);
+$('#edNote').innerHTML = cut ? '' : `<div class="note">This photo still has its background. It works, but cutouts look much cleaner. <button data-act="tips">How</button></div>`;
+$('#edSave').disabled = false;
+schedule();
+} catch (err) {
+toast("Couldn't open that photo"); ED.i++; loadCurrent();
+}
+}
+function schedule() {
+if (ED.busy) { ED.pending = true; return; }
+ED.busy = true; $('#edBusy').textContent = '';
+requestAnimationFrame(() => setTimeout(() => {
+if (ED.base) {
+const b = ED.base, out = new ImageData(enhance(b.data, b.width, b.height, ED.p), b.width, b.height);
+ED.out = out; const cv = $('#edCv'); if (cv) cv.getContext('2d').putImageData(out, 0, 0);
+}
+ED.busy = false;
+if (ED.pending) { ED.pending = false; schedule(); }
+}, 0));
+}
+async function saveCurrent() {
+if (!ED.src) return;
+const src = ED.src, cut = ED.cut, p = { ...ED.p }, cat = ED.cat, name = $('#edName').value.trim();
+ED.i++; ED.saving++;
+loadCurrent();
+try {
+const full = cleaned(src, 1000, p), type = cut ? 'image/png' : 'image/jpeg';
+const img = await toBlob(full, type), thumb = await toBlob(scaled(full, 360), type);
+const it = { id: uid(), name, cat, img, thumb, cut, added: Date.now() };
+await put('items', it);
+S.items.push(it); S.map.set(it.id, it);
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+render();
+} catch (err) {
+toast(err?.name === 'QuotaExceededError' ? 'Your phone is out of space for photos' : "Couldn't save that piece");
+} finally { ED.saving--; }
+}
+function finishEditor() {
+ED.active = false; ED.src = null; ED.base = null; ED.out = null; closeSheet();
+if (S.view !== 'closet') go('closet'); else render();
+}
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+async function exportBackup() {
+toast('Packing your closet…');
+const items = [];
+for (const it of S.items) items.push({ ...it, img: await b64(it.img), thumb: await b64(it.thumb) });
+const data = JSON.stringify({ app: 'fitlog', v: 1, items, outfits: S.outfits, log: Object.values(S.log) });
+const file = new File([data], `fitlog-backup-${todayKey()}.json`, { type: 'application/json' });
+try {
+if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Fit Log backup' }); return; }
+} catch (e) { if (e?.name === 'AbortError') return; }
+const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function importBackup(file) {
+try {
+const d = JSON.parse(await file.text());
+if (d.app !== 'fitlog') throw new Error('not a backup');
+if (!await ask({ title: 'Restore this backup?', text: `${d.items.length} pieces, ${d.log.length} logged days. They'll be added to what's already here.`, ok: 'Restore' })) return;
+const blob = async u => (await fetch(u)).blob();
+for (const it of d.items) { const v = { ...it, img: await blob(it.img), thumb: await blob(it.thumb) }; await put('items', v); }
+for (const o of d.outfits) await put('outfits', o);
+for (const e of d.log) await put('log', e);
+await loadAll(); toast('Backup restored');
+} catch (e) { toast("That file isn't a Fit Log backup"); }
+}
+async function menuSheet() {
+let used = '';
+try { const e = await navigator.storage?.estimate?.(); if (e?.usage) used = `Using about ${Math.max(1, Math.round(e.usage / 1048576))} MB on this phone.`; } catch {}
+openSheet(`${head('Fit Log')}
+<div class="pad mute" style="font-size:15px">Everything is saved on this phone only, with no account. ${used} Back it up now and then, so nothing's lost if you delete the app.</div>
+<div class="row2"><button class="btn pri" data-act="backup">Back up closet</button><button class="btn" data-act="restore">Restore</button></div>
+<div class="row2" style="padding-top:10px"><button class="btn" data-act="tips">Photo tips</button></div>`);
+}
+function tipsSheet() {
+openSheet(`${head('Clean photos, free')}
+<div class="tips">
+<h4>Taking the photo</h4>
+<ul>
+<li>Shoot near a window in daylight with the ceiling light off. Overhead light is what throws your own shadow onto the clothes.</li>
+<li>Smooth the piece flat with your hands, or hang shirts on a door. Shoot straight on and fill the frame.</li>
+<li>Step back a little and zoom in a touch so your phone's shadow lands off the piece.</li>
+</ul>
+<h4>Cutting out the background (built into your iPhone)</h4>
+<ul>
+<li><b>One at a time:</b> open the photo in Photos, touch and hold the piece, tap Copy, then in Fit Log tap Add and paste it.</li>
+<li><b>A bunch at once:</b> in Photos select them, tap Share, then Save to Files. In the Files app, touch and hold a photo (or Select several, then the ••• button) and choose Quick Actions, then Remove Background. Then in Fit Log tap Add, Choose photos, Choose File, and pick the new cutouts.</li>
+</ul>
+<h4>In Fit Log</h4>
+<ul><li>Use the sliders to even out shadows and smooth wrinkles. Hold the picture to compare with the original.</li></ul>
+</div>`);
+}
+function go(v) { S.view = v; window.scrollTo(0, 0); render(); }
+function render() {
+const v = S.view;
+$('#title').textContent = v === 'closet' ? 'Closet' : v === 'build' ? 'Build a fit' : 'Calendar';
+$('#addBtn').hidden = v !== 'closet';
+for (const k of ['closet', 'build', 'cal']) $('#v-' + k).hidden = k !== v;
+document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
+if (v === 'closet') renderCloset(); else if (v === 'build') renderBuild(); else renderCal();
+}
+const ACT = {
+tab: d => go(d.v),
+add: () => addSheet(),
+pick: () => $('#fileIn').click(),
+close: () => closeSheet(),
+menu: () => menuSheet(),
+tips: () => tipsSheetOrInline(),
+hideInstall: () => { $('#install').hidden = true; try { localStorage.setItem('fitlog-hide-install', '1'); } catch {} },
+cat: d => { S.cat = d.c; renderCloset(); },
+pcat: d => { S.pcat = d.c; renderBuild(); },
+item: d => itemSheet(d.id),
+setcat: async (d, el) => {
+const id = el.closest('.panel').dataset.id, it = S.map.get(id); if (!it) return;
+it.cat = d.c; await put('items', it);
+el.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.c === d.c));
+render();
+},
+addToFit: d => { if (!S.build.ids.includes(d.id)) S.build.ids.push(d.id); closeSheet(); go('build'); },
+delItem: async d => {
+const it = S.map.get(d.id); if (!it) return;
+if (!await ask({ title: `Delete ${it.name || 'this piece'}?`, text: "It'll be removed from your closet and from fits that use it.", ok: 'Delete', danger: true })) return;
+await del('items', d.id); dropUrls(d.id);
+S.items = S.items.filter(i => i.id !== d.id); S.map.delete(d.id);
+S.build.ids = S.build.ids.filter(i => i !== d.id);
+closeSheet(); render(); toast('Deleted');
+},
+toggle: d => { const a = S.build.ids, i = a.indexOf(d.id); if (i >= 0) a.splice(i, 1); else a.push(d.id); renderBuild(); },
+clearFit: () => { S.build.ids = []; renderBuild(); },
+clearTarget: () => { S.build.date = null; renderBuild(); },
+logFit: d => logFit(d.d),
+saveFit: async () => {
+const ids = S.build.ids.slice(), sig = [...ids].sort().join();
+const dup = S.outfits.find(o => [...o.items].sort().join() === sig);
+if (dup) { toast(`Already saved as “${dup.name}”`); return; }
+const name = await ask({ title: 'Name this fit', input: `Fit ${S.outfits.length + 1}`, ok: 'Save' });
+if (!name) return;
+const o = { id: uid(), name, items: ids, created: Date.now() };
+await put('outfits', o); S.outfits.push(o); renderBuild(); toast('Fit saved');
+},
+loadFit: d => { const o = S.outfits.find(x => x.id === d.id); if (o) { S.build.ids = o.items.filter(id => S.map.has(id)); renderBuild(); window.scrollTo(0, 0); } },
+delFit: async d => {
+const o = S.outfits.find(x => x.id === d.id); if (!o) return;
+if (!await ask({ title: `Delete “${o.name}”?`, text: 'Days you already logged stay in your calendar.', ok: 'Delete', danger: true })) return;
+await del('outfits', o.id); S.outfits = S.outfits.filter(x => x !== o); renderBuild();
+},
+mon: d => { const n = +d.d; if (n === 0) { S.month = new Date(); S.month.setDate(1); } else S.month = new Date(S.month.getFullYear(), S.month.getMonth() + n, 1); renderCal(); },
+day: d => daySheet(d.k),
+buildFor: d => { S.build = { ids: [], date: d.k }; closeSheet(); go('build'); },
+editDay: d => { S.build = { ids: S.log[d.k].items.filter(id => S.map.has(id)), date: d.k }; closeSheet(); go('build'); },
+useSaved: async d => { const o = S.outfits.find(x => x.id === d.id); if (!o) return; S.build = { ids: o.items.filter(id => S.map.has(id)), date: d.k }; closeSheet(); await logFit(d.k); },
+delDay: async d => {
+if (!await ask({ title: 'Remove this fit?', text: `It'll come off ${fmt(d.k)}.`, ok: 'Remove', danger: true })) return;
+await del('log', d.k); delete S.log[d.k]; changed(); closeSheet(); render();
+},
+edCat: (d, el) => { ED.cat = d.c; el.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.c === d.c)); },
+edSave: () => saveCurrent(),
+edSkip: () => { ED.i++; loadCurrent(); },
+edClose: async () => {
+const left = ED.queue.length - ED.i;
+if (left > 1 && !await ask({ title: 'Stop adding?', text: `${left} photo${left === 1 ? '' : 's'} left in this batch won't be added.`, ok: 'Stop' })) return;
+finishEditor();
+},
+backup: () => exportBackup(),
+restore: () => $('#restoreIn').click(),
+};
+function tipsSheetOrInline() {
+if (ED.active) {
+ask({ title: 'Cleaner cutouts', text: 'In Photos, touch and hold the piece and tap Copy, then paste it in Add. Or remove backgrounds in bulk in the Files app (Quick Actions, Remove Background). Full steps are under Photo tips in the ••• menu.', ok: 'Got it', cancel: 'Close' });
+} else tipsSheet();
+}
+document.addEventListener('click', e => {
+const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+const f = ACT[el.dataset.act]; if (f) f(el.dataset, el, e);
+});
+$('#fileIn').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) startEditor(f); });
+$('#restoreIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
+async function loadAll() {
+const [items, outfits, log] = await Promise.all([getAll('items'), getAll('outfits'), getAll('log')]);
+S.items = items; S.map = new Map(items.map(i => [i.id, i])); S.outfits = outfits;
+S.log = Object.fromEntries(log.map(e => [e.date, e])); changed(); render();
+}
+(async () => {
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let hidden = false; try { hidden = localStorage.getItem('fitlog-hide-install') === '1'; } catch {}
+if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !hidden) $('#install').hidden = false;
+render();
+try { idb = await openDB(); await loadAll(); }
+catch (e) { $('#v-closet').innerHTML = `<div class="empty"><h2>Storage is off</h2><p>This browser won't let Fit Log save on the phone. If you're in a private tab, open it in a normal tab or from the Home Screen.</p></div>`; }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
